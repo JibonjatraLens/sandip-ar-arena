@@ -3,7 +3,7 @@ package com.sandip.arena;
 import java.io.*;
 import java.net.*;
 import java.util.concurrent.*;
-import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class LocalRoom {
     public interface Listener {
@@ -14,7 +14,11 @@ public class LocalRoom {
     private static final int PORT = 40404;
     private ServerSocket server;
     private Socket client;
-    private final ExecutorService workers = Executors.newCachedThreadPool();
+    private PrintWriter clientOut;
+    private final CopyOnWriteArrayList<PrintWriter> players =
+        new CopyOnWriteArrayList<>();
+    private final ExecutorService workers =
+        Executors.newCachedThreadPool();
     private volatile boolean running = false;
     private Listener listener;
 
@@ -39,28 +43,41 @@ public class LocalRoom {
     }
 
     private void handle(Socket socket, String roomCode) {
+        PrintWriter out = null;
         try {
             BufferedReader in = new BufferedReader(
                 new InputStreamReader(socket.getInputStream()));
-            PrintWriter out = new PrintWriter(
-                socket.getOutputStream(), true);
+            out = new PrintWriter(socket.getOutputStream(), true);
 
-            String code = in.readLine();
-            if (code == null || !roomCode.equals(code)) {
+            if (!roomCode.equals(in.readLine())) {
                 out.println("ROOM_REJECTED");
                 socket.close();
                 return;
             }
 
             out.println("ROOM_JOINED");
-            listener.onStatus("PLAYER CONNECTED");
+            players.add(out);
+            listener.onStatus("PLAYER CONNECTED: " + players.size());
 
             String line;
             while ((line = in.readLine()) != null) {
                 listener.onMessage(line);
+                broadcast(line, out);
             }
         } catch (IOException e) {
             listener.onStatus("PLAYER DISCONNECTED");
+        } finally {
+            if (out != null) players.remove(out);
+            try { socket.close(); } catch (IOException ignored) {}
+        }
+    }
+
+    private void broadcast(String message, PrintWriter except) {
+        for (PrintWriter p : players) {
+            if (p != except) {
+                p.println(message);
+                if (p.checkError()) players.remove(p);
+            }
         }
     }
 
@@ -69,12 +86,12 @@ public class LocalRoom {
             try {
                 client = new Socket();
                 client.connect(new InetSocketAddress(hostIp, PORT), 5000);
-                PrintWriter out = new PrintWriter(
+                clientOut = new PrintWriter(
                     client.getOutputStream(), true);
                 BufferedReader in = new BufferedReader(
                     new InputStreamReader(client.getInputStream()));
 
-                out.println(roomCode);
+                clientOut.println(roomCode);
                 String reply = in.readLine();
 
                 if ("ROOM_JOINED".equals(reply)) {
@@ -95,13 +112,10 @@ public class LocalRoom {
 
     public void send(String message) {
         workers.execute(() -> {
-            try {
-                if (client != null && client.isConnected()) {
-                    new PrintWriter(client.getOutputStream(), true)
-                        .println(message);
-                }
-            } catch (IOException e) {
-                listener.onStatus("SEND FAILED");
+            if (running && server != null) {
+                broadcast(message, null);
+            } else if (clientOut != null) {
+                clientOut.println(message);
             }
         });
     }
@@ -112,6 +126,7 @@ public class LocalRoom {
             if (server != null) server.close();
             if (client != null) client.close();
         } catch (IOException ignored) {}
+        players.clear();
         workers.shutdownNow();
     }
 }
