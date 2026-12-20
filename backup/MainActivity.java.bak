@@ -1,0 +1,69 @@
+package com.sandip.arena;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+public class MainActivity extends Activity {
+
+    private TextView status;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setGravity(Gravity.CENTER);
+        layout.setPadding(30, 30, 30, 30);
+        layout.setBackgroundColor(0xFF0A0C19);
+
+        TextView title = new TextView(this);
+        title.setText("SANDIP AR ARENA");
+        title.setTextColor(0xFFFFFFFF);
+        title.setTextSize(28);
+        title.setGravity(Gravity.CENTER);
+
+        status = new TextView(this);
+        status.setTextColor(0xFF00FFFF);
+        status.setTextSize(17);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, 30, 0, 0);
+
+        layout.addView(title);
+        layout.addView(status);
+        setContentView(layout);
+
+        checkCameraPermission();
+    }
+
+    private void checkCameraPermission() {
+        if (checkSelfPermission(Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            status.setText("Camera permission granted.\\nNext: ARCore setup.");
+        } else {
+            requestPermissions(
+                new String[]{Manifest.permission.CAMERA}, 100
+            );
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+
+        if (requestCode == 100) {
+            if (grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                status.setText("Camera permission granted.\\nNext: ARCore setup.");
+            } else {
+                status.setText("Camera permission denied.\\nAllow it in Settings to continue.");
+            }
+        }
+    }
+}
