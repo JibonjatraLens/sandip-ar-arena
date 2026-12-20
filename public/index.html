@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SANDIP AR ARENA</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;background:#080d1b;color:white;
+font-family:Arial;text-align:center;padding:25px 15px;
+}
+.container{
+max-width:440px;margin:30px auto;
+background:#121d32;padding:25px;
+border:1px solid #24476a;border-radius:20px;
+}
+h1{color:#45e6ff}
+input,button{
+width:100%;padding:15px;margin:9px 0;
+border:0;border-radius:10px;font-size:16px;
+}
+input{background:white;color:black}
+button{background:#087eae;color:white;font-weight:bold}
+#status{color:#4df5b0}
+#players{background:#0b1426;padding:15px;border-radius:10px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>⚡ SANDIP AR ARENA</h1>
+<p>LOCAL AR MULTIPLAYER</p>
+
+<input id="name" placeholder="Enter Player Name">
+<button onclick="createRoom()">CREATE ROOM</button>
+
+<hr>
+
+<input id="roomCode" placeholder="Enter Room Code">
+<button onclick="joinRoom()">JOIN ROOM</button>
+
+<p id="status">Connecting...</p>
+<div id="players">PLAYERS</div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket=io();
+const statusText=document.getElementById("status");
+const playersBox=document.getElementById("players");
+
+socket.on("connect",()=>{
+statusText.textContent="Server Connected!";
+});
+
+function createRoom(){
+const name=document.getElementById("name").value.trim();
+if(!name)return alert("Enter your name");
+socket.emit("createRoom",name);
+}
+
+function joinRoom(){
+const name=document.getElementById("name").value.trim();
+const roomCode=document.getElementById("roomCode").value.trim().toUpperCase();
+if(!name||!roomCode)return alert("Enter name and code");
+socket.emit("joinRoom",{roomCode,playerName:name});
+}
+
+socket.on("roomCreated",data=>{
+document.getElementById("roomCode").value=data.roomCode;
+statusText.textContent="Room Created: "+data.roomCode;
+showPlayers(data.players);
+});
+
+socket.on("playerUpdate",players=>{
+statusText.textContent="Players: "+players.length;
+showPlayers(players);
+});
+
+socket.on("errorMessage",message=>alert(message));
+
+function showPlayers(players){
+playersBox.innerHTML="<b>PLAYERS ("+players.length+")</b>";
+players.forEach(player=>{
+const p=document.createElement("p");
+p.textContent="🟢 "+player.name;
+playersBox.appendChild(p);
+});
+}
+</script>
+</body>
+</html>
