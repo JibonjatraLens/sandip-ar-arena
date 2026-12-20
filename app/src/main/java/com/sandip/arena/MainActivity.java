@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
+import android.opengl.Matrix;
+import android.view.MotionEvent;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -25,6 +27,16 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     private boolean active = false;
     private boolean textureConfigured = false;
     private boolean planeDetected = false;
+    private volatile boolean tapPending = false;
+    private volatile float tapX, tapY;
+    private Anchor placedAnchor;
+    private int cubeProgram, cubePos, cubeMvp;
+    private FloatBuffer cubeBuffer;
+    private final float[] projection = new float[16];
+    private final float[] cameraView = new float[16];
+    private final float[] model = new float[16];
+    private final float[] viewModel = new float[16];
+    private final float[] mvp = new float[16];
     private int surfaceWidth = 0, surfaceHeight = 0, displayRotation = -1;
     private int texture = -1, program, pos, uv, sampler;
     private FloatBuffer vertices, coords;
@@ -39,6 +51,14 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         view.setRenderer(this);
         view.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         root.addView(view);
+        view.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                tapX = event.getX();
+                tapY = event.getY();
+                tapPending = true;
+            }
+            return true;
+        });
         status = new TextView(this);
         status.setText("SANDIP AR ARENA\nStarting AR camera...");
         status.setTextColor(Color.WHITE);
@@ -114,6 +134,30 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         String vs = "attribute vec4 a; attribute vec2 b; varying vec2 c; void main(){gl_Position=a;c=b;}";
         String fs = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; varying vec2 c; uniform samplerExternalOES s; void main(){gl_FragColor=texture2D(s,c);}";
         program = link(vs, fs);
+
+        String cubeVs = "attribute vec4 a; uniform mat4 m; void main(){gl_Position=m*a;}";
+        String cubeFs = "precision mediump float; void main(){gl_FragColor=vec4(0.1,0.9,0.3,1.0);}";
+        cubeProgram = link(cubeVs, cubeFs);
+        cubePos = GLES20.glGetAttribLocation(cubeProgram, "a");
+        cubeMvp = GLES20.glGetUniformLocation(cubeProgram, "m");
+
+        float[] cube = {
+            -0.05f,-0.05f,-0.05f, 0.05f,-0.05f,-0.05f, 0.05f,0.05f,-0.05f,
+            -0.05f,-0.05f,-0.05f, 0.05f,0.05f,-0.05f, -0.05f,0.05f,-0.05f,
+            -0.05f,-0.05f,0.05f, 0.05f,0.05f,0.05f, 0.05f,-0.05f,0.05f,
+            -0.05f,-0.05f,0.05f, -0.05f,0.05f,0.05f, 0.05f,0.05f,0.05f,
+            -0.05f,-0.05f,-0.05f, -0.05f,0.05f,-0.05f, -0.05f,0.05f,0.05f,
+            -0.05f,-0.05f,-0.05f, -0.05f,0.05f,0.05f, -0.05f,-0.05f,0.05f,
+            0.05f,-0.05f,-0.05f, 0.05f,-0.05f,0.05f, 0.05f,0.05f,0.05f,
+            0.05f,-0.05f,-0.05f, 0.05f,0.05f,0.05f, 0.05f,0.05f,-0.05f,
+            -0.05f,-0.05f,-0.05f, -0.05f,-0.05f,0.05f, 0.05f,-0.05f,0.05f,
+            -0.05f,-0.05f,-0.05f, 0.05f,-0.05f,0.05f, 0.05f,-0.05f,-0.05f,
+            -0.05f,0.05f,-0.05f, 0.05f,0.05f,0.05f, -0.05f,0.05f,0.05f,
+            -0.05f,0.05f,-0.05f, 0.05f,0.05f,-0.05f, 0.05f,0.05f,0.05f
+        };
+        cubeBuffer = ByteBuffer.allocateDirect(cube.length * 4)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer();
+        cubeBuffer.put(cube).position(0);
         pos = GLES20.glGetAttribLocation(program, "a");
         uv = GLES20.glGetAttribLocation(program, "b");
         sampler = GLES20.glGetUniformLocation(program, "s");
@@ -173,6 +217,45 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
             GLES20.glDisableVertexAttribArray(pos);
             GLES20.glDisableVertexAttribArray(uv);
+
+            if (tapPending) {
+                tapPending = false;
+                for (HitResult hit : frame.hitTest(tapX, tapY)) {
+                    Trackable trackable = hit.getTrackable();
+                    if (trackable instanceof Plane
+                        && trackable.getTrackingState() == TrackingState.TRACKING
+                        && ((Plane) trackable).isPoseInPolygon(hit.getHitPose())) {
+                        if (placedAnchor != null) placedAnchor.detach();
+                        placedAnchor = hit.createAnchor();
+                        runOnUiThread(() -> status.setText(
+                            "SANDIP AR ARENA\n3D OBJECT PLACED"
+                        ));
+                        break;
+                    }
+                }
+            }
+
+            if (placedAnchor != null
+                && placedAnchor.getTrackingState() == TrackingState.TRACKING) {
+                Camera camera = frame.getCamera();
+                camera.getProjectionMatrix(projection, 0, 0.1f, 100f);
+                camera.getViewMatrix(cameraView, 0);
+                placedAnchor.getPose().toMatrix(model, 0);
+                Matrix.multiplyMM(viewModel, 0, cameraView, 0, model, 0);
+                Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
+
+                GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+                GLES20.glUseProgram(cubeProgram);
+                GLES20.glUniformMatrix4fv(cubeMvp, 1, false, mvp, 0);
+                cubeBuffer.position(0);
+                GLES20.glEnableVertexAttribArray(cubePos);
+                GLES20.glVertexAttribPointer(
+                    cubePos, 3, GLES20.GL_FLOAT, false, 0, cubeBuffer
+                );
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 36);
+                GLES20.glDisableVertexAttribArray(cubePos);
+                GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+            }
         } catch (CameraNotAvailableException | IllegalStateException e) {
             runOnUiThread(() -> status.setText("AR camera paused. Reopen app."));
         }
