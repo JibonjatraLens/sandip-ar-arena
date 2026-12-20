@@ -8,11 +8,14 @@
         android:required="true" />
 
     <application
-        <meta-data android:name="com.google.ar.core" android:value="optional" />
         android:allowBackup="true"
         android:label="SANDIP AR ARENA"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true">
+
+        <meta-data
+            android:name="com.google.ar.core"
+            android:value="optional" />
 
         <activity
             android:name=".MainActivity"
