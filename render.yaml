@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: sandip-ar-arena-server
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
