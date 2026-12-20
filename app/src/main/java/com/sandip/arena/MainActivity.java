@@ -110,7 +110,13 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
 
         localRoom = new LocalRoom(new LocalRoom.Listener() {
             @Override public void onMessage(String message) {
-                runOnUiThread(() -> status.setText("SANDIP AR ARENA\\n" + message));
+                runOnUiThread(() -> {
+                    if (message.startsWith("SCORE|")) {
+                        status.setText("SANDIP AR ARENA\\nOPPONENT SCORE: " + message.substring(6));
+                    } else {
+                        status.setText("SANDIP AR ARENA\\n" + message);
+                    }
+                });
             }
             @Override public void onStatus(String message) {
                 runOnUiThread(() -> status.setText("SANDIP AR ARENA\\n" + message));
