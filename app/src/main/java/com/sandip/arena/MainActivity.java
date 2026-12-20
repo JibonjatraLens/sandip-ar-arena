@@ -12,6 +12,14 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+import java.net.NetworkInterface;
+import java.net.Inet4Address;
+import java.util.Enumeration;
+import java.util.Random;
 import android.graphics.Color;
 import com.google.ar.core.*;
 import com.google.ar.core.exceptions.*;
@@ -22,6 +30,8 @@ import javax.microedition.khronos.opengles.GL10;
 public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     private GLSurfaceView view;
     private TextView status;
+    private LocalRoom localRoom;
+    private EditText hostIpInput, roomCodeInput;
     private Session session;
     private boolean installRequested = false;
     private boolean active = false;
@@ -67,7 +77,83 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         status.setBackgroundColor(0x99000000);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         root.addView(status, p);
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(16, 12, 16, 12);
+        panel.setBackgroundColor(0xCC101820);
+
+        Button hostButton = new Button(this);
+        hostButton.setText("CREATE WIFI ROOM");
+        panel.addView(hostButton);
+
+        hostIpInput = new EditText(this);
+        hostIpInput.setSingleLine(true);
+        hostIpInput.setHint("Host IP address");
+        hostIpInput.setTextColor(Color.WHITE);
+        panel.addView(hostIpInput);
+
+        roomCodeInput = new EditText(this);
+        roomCodeInput.setSingleLine(true);
+        roomCodeInput.setHint("6 digit Room Code");
+        roomCodeInput.setTextColor(Color.WHITE);
+        panel.addView(roomCodeInput);
+
+        Button joinButton = new Button(this);
+        joinButton.setText("JOIN WIFI ROOM");
+        panel.addView(joinButton);
+
+        FrameLayout.LayoutParams panelParams =
+            new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        root.addView(panel, panelParams);
+
+        localRoom = new LocalRoom(new LocalRoom.Listener() {
+            @Override public void onMessage(String message) {
+                runOnUiThread(() -> status.setText("SANDIP AR ARENA\\n" + message));
+            }
+            @Override public void onStatus(String message) {
+                runOnUiThread(() -> status.setText("SANDIP AR ARENA\\n" + message));
+            }
+        });
+
+        hostButton.setOnClickListener(v -> {
+            String code = String.format("%06d", new Random().nextInt(1000000));
+            roomCodeInput.setText(code);
+            String ip = getLocalIp();
+            hostIpInput.setText(ip);
+            localRoom.host(code);
+            status.setText("ROOM CODE: " + code + "\\nHOST IP: " + ip);
+        });
+
+        joinButton.setOnClickListener(v -> {
+            String ip = hostIpInput.getText().toString().trim();
+            String code = roomCodeInput.getText().toString().trim();
+            if (ip.isEmpty() || code.length() != 6) {
+                Toast.makeText(this, "Enter Host IP and 6 digit code", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            localRoom.join(ip, code);
+        });
+
         setContentView(root);
+    }
+
+    private String getLocalIp() {
+        try {
+            Enumeration<NetworkInterface> interfaces =
+                NetworkInterface.getNetworkInterfaces();
+            while (interfaces.hasMoreElements()) {
+                NetworkInterface ni = interfaces.nextElement();
+                Enumeration<java.net.InetAddress> addresses = ni.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    java.net.InetAddress address = addresses.nextElement();
+                    if (!address.isLoopbackAddress() && address instanceof Inet4Address) {
+                        return address.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return "Check Wi-Fi IP in phone settings";
     }
 
     private void startAR() {
@@ -285,6 +371,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     @Override protected void onDestroy() {
+        if (localRoom != null) localRoom.close();
         if (session != null) session.close();
         super.onDestroy();
     }
