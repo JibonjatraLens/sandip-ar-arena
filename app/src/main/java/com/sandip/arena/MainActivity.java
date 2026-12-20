@@ -24,6 +24,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     private boolean installRequested = false;
     private boolean active = false;
     private boolean textureConfigured = false;
+    private boolean planeDetected = false;
     private int surfaceWidth = 0, surfaceHeight = 0, displayRotation = -1;
     private int texture = -1, program, pos, uv, sampler;
     private FloatBuffer vertices, coords;
@@ -65,6 +66,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                 session = new Session(this);
                 Config config = new Config(session);
                 config.setUpdateMode(Config.UpdateMode.LATEST_CAMERA_IMAGE);
+                config.setPlaneFindingMode(Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL);
                 session.configure(config);
             }
             session.resume();
@@ -138,6 +140,21 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                 displayRotation = rotation;
             }
             Frame frame = session.update();
+            boolean foundPlane = false;
+            for (Plane plane : frame.getUpdatedTrackables(Plane.class)) {
+                if (plane.getTrackingState() == TrackingState.TRACKING) {
+                    foundPlane = true;
+                    break;
+                }
+            }
+            if (foundPlane != planeDetected) {
+                planeDetected = foundPlane;
+                runOnUiThread(() -> status.setText(
+                    planeDetected
+                        ? "SANDIP AR ARENA\\nSURFACE DETECTED"
+                        : "SANDIP AR ARENA\\nSEARCHING FOR SURFACE..."
+                ));
+            }
             frame.transformCoordinates2d(
                 Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, positions,
                 Coordinates2d.TEXTURE_NORMALIZED, transformed);
