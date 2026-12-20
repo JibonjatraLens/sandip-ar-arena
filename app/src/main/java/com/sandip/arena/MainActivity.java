@@ -40,6 +40,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     private volatile boolean tapPending = false;
     private volatile float tapX, tapY;
     private Anchor placedAnchor;
+    private int playerScore = 0;
     private int cubeProgram, cubePos, cubeMvp;
     private FloatBuffer cubeBuffer;
     private final float[] projection = new float[16];
@@ -313,6 +314,10 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                         && ((Plane) trackable).isPoseInPolygon(hit.getHitPose())) {
                         if (placedAnchor != null) placedAnchor.detach();
                         placedAnchor = hit.createAnchor();
+                        playerScore++;
+                        if (localRoom != null) {
+                            localRoom.send("SCORE|" + playerScore);
+                        }
                         runOnUiThread(() -> status.setText(
                             "SANDIP AR ARENA\n3D OBJECT PLACED"
                         ));
