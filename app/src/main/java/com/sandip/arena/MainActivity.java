@@ -24,6 +24,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     private boolean installRequested = false;
     private boolean active = false;
     private boolean textureConfigured = false;
+    private int surfaceWidth = 0, surfaceHeight = 0, displayRotation = -1;
     private int texture = -1, program, pos, uv, sampler;
     private FloatBuffer vertices, coords;
     private final float[] positions = {-1,-1,1,-1,-1,1,1,1};
@@ -121,6 +122,9 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
 
     @Override public void onSurfaceChanged(GL10 gl, int w, int h) {
         GLES20.glViewport(0, 0, w, h);
+        surfaceWidth = w;
+        surfaceHeight = h;
+        displayRotation = -1;
     }
 
     @Override public void onDrawFrame(GL10 gl) {
@@ -128,6 +132,11 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         if (session == null || !active || program == 0) return;
         try {
             if (!textureConfigured) { session.setCameraTextureNames(new int[]{texture}); textureConfigured = true; }
+            int rotation = getWindowManager().getDefaultDisplay().getRotation();
+            if (surfaceWidth > 0 && surfaceHeight > 0 && rotation != displayRotation) {
+                session.setDisplayGeometry(rotation, surfaceWidth, surfaceHeight);
+                displayRotation = rotation;
+            }
             Frame frame = session.update();
             frame.transformCoordinates2d(
                 Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, positions,
