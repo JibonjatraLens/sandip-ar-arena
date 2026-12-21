@@ -44,6 +44,7 @@ public class LocalRoom {
 
     private void handle(Socket socket, String roomCode) {
         PrintWriter out = null;
+        String playerName = null;
         try {
             BufferedReader in = new BufferedReader(
                 new InputStreamReader(socket.getInputStream()));
@@ -61,6 +62,7 @@ public class LocalRoom {
 
             String line;
             while ((line = in.readLine()) != null) {
+                if (line.startsWith("HELLO|")) playerName = line.substring(6).trim();
                 listener.onMessage(line);
                 broadcast(line, out);
             }
@@ -68,6 +70,8 @@ public class LocalRoom {
             listener.onStatus("PLAYER DISCONNECTED");
         } finally {
             if (out != null) players.remove(out);
+            if (playerName != null && !playerName.isEmpty())
+                broadcast("LEAVE|" + playerName, null);
             try { socket.close(); } catch (IOException ignored) {}
         }
     }

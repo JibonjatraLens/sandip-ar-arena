@@ -149,6 +149,10 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                                 }
                             }
                         }
+                    } else if (message.startsWith("LEAVE|")) {
+                        String name = message.substring(6).trim();
+                        playerScores.remove(name);
+                        updateScoreboard();
                     } else if (message.startsWith("SCORE|")) {
                         String[] parts = message.split("\\|", 3);
                         if (parts.length == 3) {
