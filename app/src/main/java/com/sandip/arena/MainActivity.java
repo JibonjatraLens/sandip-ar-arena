@@ -384,6 +384,9 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                         runOnUiThread(() -> {
                             playerScores.put(playerName, playerScore);
                             updateScoreboard();
+                            view.performHapticFeedback(
+                                android.view.HapticFeedbackConstants.CONFIRM
+                            );
                         });
                         if (localRoom != null) {
                             localRoom.send("SCORE|" + playerName + "|" + playerScore);
