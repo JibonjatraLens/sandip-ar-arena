@@ -20,13 +20,16 @@ public class LocalRoom {
     private final ExecutorService workers =
         Executors.newCachedThreadPool();
     private volatile boolean running = false;
+    private volatile boolean hostStarted = false;
     private Listener listener;
 
     public LocalRoom(Listener listener) {
         this.listener = listener;
     }
 
-    public void host(String roomCode) {
+    public synchronized void host(String roomCode) {
+        if (hostStarted) return;
+        hostStarted = true;
         workers.execute(() -> {
             try {
                 server = new ServerSocket(PORT);
@@ -37,6 +40,7 @@ public class LocalRoom {
                     workers.execute(() -> handle(socket, roomCode));
                 }
             } catch (IOException e) {
+                hostStarted = false;
                 listener.onStatus("HOST ERROR: " + e.getMessage());
             }
         });
@@ -159,6 +163,7 @@ public class LocalRoom {
 
     public void close() {
         running = false;
+        hostStarted = false;
         reconnectEnabled = false;
         try {
             if (server != null) server.close();
