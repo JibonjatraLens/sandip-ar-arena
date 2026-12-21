@@ -20,6 +20,8 @@ import java.net.NetworkInterface;
 import java.net.Inet4Address;
 import java.util.Enumeration;
 import java.util.Random;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import android.graphics.Color;
@@ -43,7 +45,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     private boolean planeDetected = false;
     private volatile boolean tapPending = false;
     private volatile float tapX, tapY;
-    private Anchor placedAnchor;
+    private final List<Anchor> placedAnchors = new ArrayList<>();
     private int playerScore = 0;
     private int cubeProgram, cubePos, cubeMvp;
     private FloatBuffer cubeBuffer;
@@ -357,8 +359,10 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                     if (trackable instanceof Plane
                         && trackable.getTrackingState() == TrackingState.TRACKING
                         && ((Plane) trackable).isPoseInPolygon(hit.getHitPose())) {
-                        if (placedAnchor != null) placedAnchor.detach();
-                        placedAnchor = hit.createAnchor();
+                        if (placedAnchors.size() >= 30) {
+                            placedAnchors.remove(0).detach();
+                        }
+                        placedAnchors.add(hit.createAnchor());
                         playerScore++;
                         runOnUiThread(() -> {
                             playerScores.put(playerName, playerScore);
@@ -372,27 +376,25 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                 }
             }
 
-            if (placedAnchor != null
-                && placedAnchor.getTrackingState() == TrackingState.TRACKING) {
-                Camera camera = frame.getCamera();
-                camera.getProjectionMatrix(projection, 0, 0.1f, 100f);
-                camera.getViewMatrix(cameraView, 0);
-                placedAnchor.getPose().toMatrix(model, 0);
-                Matrix.multiplyMM(viewModel, 0, cameraView, 0, model, 0);
-                Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
-
-                GLES20.glEnable(GLES20.GL_DEPTH_TEST);
-                GLES20.glUseProgram(cubeProgram);
-                GLES20.glUniformMatrix4fv(cubeMvp, 1, false, mvp, 0);
-                cubeBuffer.position(0);
-                GLES20.glEnableVertexAttribArray(cubePos);
-                GLES20.glVertexAttribPointer(
-                    cubePos, 3, GLES20.GL_FLOAT, false, 0, cubeBuffer
-                );
-                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 36);
-                GLES20.glDisableVertexAttribArray(cubePos);
-                GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+            Camera camera = frame.getCamera();
+            camera.getProjectionMatrix(projection, 0, 0.1f, 100f);
+            camera.getViewMatrix(cameraView, 0);
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            GLES20.glUseProgram(cubeProgram);
+            GLES20.glEnableVertexAttribArray(cubePos);
+            cubeBuffer.position(0);
+            GLES20.glVertexAttribPointer(cubePos, 3, GLES20.GL_FLOAT, false, 0, cubeBuffer);
+            for (Anchor anchor : placedAnchors) {
+                if (anchor.getTrackingState() == TrackingState.TRACKING) {
+                    anchor.getPose().toMatrix(model, 0);
+                    Matrix.multiplyMM(viewModel, 0, cameraView, 0, model, 0);
+                    Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
+                    GLES20.glUniformMatrix4fv(cubeMvp, 1, false, mvp, 0);
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 36);
+                }
             }
+            GLES20.glDisableVertexAttribArray(cubePos);
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         } catch (CameraNotAvailableException | IllegalStateException e) {
             runOnUiThread(() -> status.setText("AR camera paused. Reopen app."));
         }
