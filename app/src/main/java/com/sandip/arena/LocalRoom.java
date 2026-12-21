@@ -91,7 +91,8 @@ public class LocalRoom {
     private volatile boolean reconnectEnabled = false;
     private volatile String savedHostIp, savedRoomCode, savedPlayerName;
 
-    public void join(String hostIp, String roomCode, String playerName) {
+    public synchronized void join(String hostIp, String roomCode, String playerName) {
+        if (reconnectEnabled) return;
         savedHostIp = hostIp;
         savedRoomCode = roomCode;
         savedPlayerName = playerName;
