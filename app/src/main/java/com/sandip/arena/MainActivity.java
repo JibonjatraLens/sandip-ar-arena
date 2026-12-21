@@ -130,7 +130,15 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         localRoom = new LocalRoom(new LocalRoom.Listener() {
             @Override public void onMessage(String message) {
                 runOnUiThread(() -> {
-                    if (message.startsWith("HELLO|")) {
+                    if (message.startsWith("RESET|")) {
+                        for (Anchor anchor : placedAnchors) anchor.detach();
+                        placedAnchors.clear();
+                        playerScore = 0;
+                        for (String name : playerScores.keySet()) {
+                            playerScores.put(name, 0);
+                        }
+                        updateScoreboard();
+                    } else if (message.startsWith("HELLO|")) {
                         String name = message.substring(6).trim();
                         if (!name.isEmpty()) {
                             playerScores.putIfAbsent(name, 0);
@@ -337,7 +345,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                     playerScores.put(playerName, 0);
                     updateScoreboard();
                 });
-                if (localRoom != null) localRoom.send("SCORE|" + playerName + "|0");
+                if (localRoom != null) localRoom.send("RESET|" + playerName);
             }
             boolean foundPlane = false;
             for (Plane plane : frame.getUpdatedTrackables(Plane.class)) {
