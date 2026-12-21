@@ -62,6 +62,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         FrameLayout root = new FrameLayout(this);
         view = new GLSurfaceView(this);
         view.setEGLContextClientVersion(2);
