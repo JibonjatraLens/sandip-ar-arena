@@ -20,6 +20,8 @@ import java.net.NetworkInterface;
 import java.net.Inet4Address;
 import java.util.Enumeration;
 import java.util.Random;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import android.graphics.Color;
 import com.google.ar.core.*;
 import com.google.ar.core.exceptions.*;
@@ -31,7 +33,9 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     private GLSurfaceView view;
     private TextView status;
     private LocalRoom localRoom;
-    private EditText hostIpInput, roomCodeInput;
+    private EditText hostIpInput, roomCodeInput, playerNameInput;
+    private volatile String playerName = "Player";
+    private final Map<String, Integer> playerScores = new LinkedHashMap<>();
     private Session session;
     private boolean installRequested = false;
     private boolean active = false;
@@ -84,6 +88,13 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         panel.setPadding(16, 12, 16, 12);
         panel.setBackgroundColor(0xCC101820);
 
+        playerNameInput = new EditText(this);
+        playerNameInput.setSingleLine(true);
+        playerNameInput.setHint("Your Player Name");
+        playerNameInput.setText("Player");
+        playerNameInput.setTextColor(Color.WHITE);
+        panel.addView(playerNameInput);
+
         Button hostButton = new Button(this);
         hostButton.setText("CREATE WIFI ROOM");
         panel.addView(hostButton);
@@ -112,9 +123,15 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
             @Override public void onMessage(String message) {
                 runOnUiThread(() -> {
                     if (message.startsWith("SCORE|")) {
-                        status.setText("SANDIP AR ARENA\\nOPPONENT SCORE: " + message.substring(6));
+                        String[] parts = message.split("\|", 3);
+                        if (parts.length == 3) {
+                            try {
+                                playerScores.put(parts[1], Integer.parseInt(parts[2]));
+                                updateScoreboard();
+                            } catch (NumberFormatException ignored) {}
+                        }
                     } else {
-                        status.setText("SANDIP AR ARENA\\n" + message);
+                        status.setText("SANDIP AR ARENA\n" + message);
                     }
                 });
             }
@@ -124,6 +141,9 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         });
 
         hostButton.setOnClickListener(v -> {
+            playerName = playerNameInput.getText().toString().trim();
+            if (playerName.isEmpty()) playerName = "Player";
+            playerScores.put(playerName, playerScore);
             String code = String.format("%06d", new Random().nextInt(1000000));
             roomCodeInput.setText(code);
             String ip = getLocalIp();
@@ -133,6 +153,9 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         });
 
         joinButton.setOnClickListener(v -> {
+            playerName = playerNameInput.getText().toString().trim();
+            if (playerName.isEmpty()) playerName = "Player";
+            playerScores.put(playerName, playerScore);
             String ip = hostIpInput.getText().toString().trim();
             String code = roomCodeInput.getText().toString().trim();
             if (ip.isEmpty() || code.length() != 6) {
@@ -143,6 +166,15 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         });
 
         setContentView(root);
+    }
+
+    private void updateScoreboard() {
+        StringBuilder board = new StringBuilder("SANDIP AR ARENA\\nSCOREBOARD\\n");
+        for (Map.Entry<String, Integer> entry : playerScores.entrySet()) {
+            board.append(entry.getKey()).append(": ")
+                 .append(entry.getValue()).append("\\n");
+        }
+        status.setText(board.toString());
     }
 
     private String getLocalIp() {
@@ -321,12 +353,13 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                         if (placedAnchor != null) placedAnchor.detach();
                         placedAnchor = hit.createAnchor();
                         playerScore++;
+                        runOnUiThread(() -> {
+                            playerScores.put(playerName, playerScore);
+                            updateScoreboard();
+                        });
                         if (localRoom != null) {
-                            localRoom.send("SCORE|" + playerScore);
+                            localRoom.send("SCORE|" + playerName + "|" + playerScore);
                         }
-                        runOnUiThread(() -> status.setText(
-                            "SANDIP AR ARENA\n3D OBJECT PLACED"
-                        ));
                         break;
                     }
                 }
