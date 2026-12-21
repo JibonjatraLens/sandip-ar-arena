@@ -147,7 +147,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                 });
             }
             @Override public void onStatus(String message) {
-                runOnUiThread(() -> status.setText("SANDIP AR ARENA\\n" + message));
+                runOnUiThread(() -> status.setText("SANDIP AR ARENA\n" + message));
             }
         });
 
@@ -160,7 +160,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
             String ip = getLocalIp();
             hostIpInput.setText(ip);
             localRoom.host(code);
-            status.setText("ROOM CODE: " + code + "\\nHOST IP: " + ip);
+            status.setText("ROOM CODE: " + code + "\nHOST IP: " + ip);
         });
 
         joinButton.setOnClickListener(v -> {
@@ -180,10 +180,10 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     }
 
     private void updateScoreboard() {
-        StringBuilder board = new StringBuilder("SANDIP AR ARENA\\nSCOREBOARD\\n");
+        StringBuilder board = new StringBuilder("SANDIP AR ARENA\nSCOREBOARD\n");
         for (Map.Entry<String, Integer> entry : playerScores.entrySet()) {
             board.append(entry.getKey()).append(": ")
-                 .append(entry.getValue()).append("\\n");
+                 .append(entry.getValue()).append("\n");
         }
         status.setText(board.toString());
     }
@@ -329,11 +329,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
             }
             if (foundPlane != planeDetected) {
                 planeDetected = foundPlane;
-                runOnUiThread(() -> status.setText(
-                    planeDetected
-                        ? "SANDIP AR ARENA\\nSURFACE DETECTED"
-                        : "SANDIP AR ARENA\\nSEARCHING FOR SURFACE..."
-                ));
+                runOnUiThread(() -> updateScoreboard());
             }
             frame.transformCoordinates2d(
                 Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, positions,
