@@ -44,6 +44,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
     private boolean textureConfigured = false;
     private boolean planeDetected = false;
     private volatile boolean tapPending = false;
+    private volatile boolean resetPending = false;
     private volatile float tapX, tapY;
     private final List<Anchor> placedAnchors = new ArrayList<>();
     private int playerScore = 0;
@@ -117,6 +118,10 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         Button joinButton = new Button(this);
         joinButton.setText("JOIN WIFI ROOM");
         panel.addView(joinButton);
+        Button resetButton = new Button(this);
+        resetButton.setText("RESET GAME");
+        panel.addView(resetButton);
+        resetButton.setOnClickListener(v -> resetPending = true);
 
         FrameLayout.LayoutParams panelParams =
             new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
@@ -323,6 +328,17 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                 displayRotation = rotation;
             }
             Frame frame = session.update();
+            if (resetPending) {
+                resetPending = false;
+                for (Anchor anchor : placedAnchors) anchor.detach();
+                placedAnchors.clear();
+                playerScore = 0;
+                runOnUiThread(() -> {
+                    playerScores.put(playerName, 0);
+                    updateScoreboard();
+                });
+                if (localRoom != null) localRoom.send("SCORE|" + playerName + "|0");
+            }
             boolean foundPlane = false;
             for (Plane plane : frame.getUpdatedTrackables(Plane.class)) {
                 if (plane.getTrackingState() == TrackingState.TRACKING) {
