@@ -210,20 +210,31 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
 
     private String getLocalIp() {
         try {
+            String fallback = null;
             Enumeration<NetworkInterface> interfaces =
                 NetworkInterface.getNetworkInterfaces();
             while (interfaces.hasMoreElements()) {
                 NetworkInterface ni = interfaces.nextElement();
-                Enumeration<java.net.InetAddress> addresses = ni.getInetAddresses();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                boolean wifi = ni.getName().startsWith("wlan")
+                    || ni.getName().startsWith("ap")
+                    || ni.getName().startsWith("swlan");
+                Enumeration<java.net.InetAddress> addresses =
+                    ni.getInetAddresses();
                 while (addresses.hasMoreElements()) {
                     java.net.InetAddress address = addresses.nextElement();
-                    if (!address.isLoopbackAddress() && address instanceof Inet4Address) {
-                        return address.getHostAddress();
+                    if (!address.isLoopbackAddress()
+                        && address instanceof Inet4Address) {
+                        String ip = address.getHostAddress();
+                        if (wifi) return ip;
+                        if (fallback == null) fallback = ip;
                     }
                 }
             }
-        } catch (Exception ignored) {}
-        return "Check Wi-Fi IP in phone settings";
+            return fallback != null ? fallback : "Check Wi-Fi IP in phone settings";
+        } catch (Exception ignored) {
+            return "Check Wi-Fi IP in phone settings";
+        }
     }
 
     private void startAR() {
