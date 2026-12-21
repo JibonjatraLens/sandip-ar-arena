@@ -70,8 +70,11 @@ public class LocalRoom {
             listener.onStatus("PLAYER DISCONNECTED");
         } finally {
             if (out != null) players.remove(out);
-            if (playerName != null && !playerName.isEmpty())
-                broadcast("LEAVE|" + playerName, null);
+            if (playerName != null && !playerName.isEmpty()) {
+                String leaveMessage = "LEAVE|" + playerName;
+                listener.onMessage(leaveMessage);
+                broadcast(leaveMessage, null);
+            }
             try { socket.close(); } catch (IOException ignored) {}
         }
     }
