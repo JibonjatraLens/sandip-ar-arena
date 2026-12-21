@@ -122,7 +122,18 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         localRoom = new LocalRoom(new LocalRoom.Listener() {
             @Override public void onMessage(String message) {
                 runOnUiThread(() -> {
-                    if (message.startsWith("SCORE|")) {
+                    if (message.startsWith("HELLO|")) {
+                        String name = message.substring(6).trim();
+                        if (!name.isEmpty()) {
+                            playerScores.putIfAbsent(name, 0);
+                            updateScoreboard();
+                            for (Map.Entry<String, Integer> entry : playerScores.entrySet()) {
+                                if (localRoom != null) {
+                                    localRoom.send("SCORE|" + entry.getKey() + "|" + entry.getValue());
+                                }
+                            }
+                        }
+                    } else if (message.startsWith("SCORE|")) {
                         String[] parts = message.split("\\|", 3);
                         if (parts.length == 3) {
                             try {
@@ -141,7 +152,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         });
 
         hostButton.setOnClickListener(v -> {
-            playerName = playerNameInput.getText().toString().trim();
+            playerName = playerNameInput.getText().toString().trim().replace("|", "");
             if (playerName.isEmpty()) playerName = "Player";
             playerScores.put(playerName, playerScore);
             String code = String.format("%06d", new Random().nextInt(1000000));
@@ -153,7 +164,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
         });
 
         joinButton.setOnClickListener(v -> {
-            playerName = playerNameInput.getText().toString().trim();
+            playerName = playerNameInput.getText().toString().trim().replace("|", "");
             if (playerName.isEmpty()) playerName = "Player";
             playerScores.put(playerName, playerScore);
             String ip = hostIpInput.getText().toString().trim();
@@ -162,7 +173,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
                 Toast.makeText(this, "Enter Host IP and 6 digit code", Toast.LENGTH_SHORT).show();
                 return;
             }
-            localRoom.join(ip, code);
+            localRoom.join(ip, code, playerName);
         });
 
         setContentView(root);

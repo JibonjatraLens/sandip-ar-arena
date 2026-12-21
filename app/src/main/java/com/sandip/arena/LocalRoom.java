@@ -81,7 +81,7 @@ public class LocalRoom {
         }
     }
 
-    public void join(String hostIp, String roomCode) {
+    public void join(String hostIp, String roomCode, String playerName) {
         workers.execute(() -> {
             try {
                 client = new Socket();
@@ -96,6 +96,7 @@ public class LocalRoom {
 
                 if ("ROOM_JOINED".equals(reply)) {
                     listener.onStatus("CONNECTED TO HOST");
+                    clientOut.println("HELLO|" + playerName);
                     String line;
                     while ((line = in.readLine()) != null) {
                         listener.onMessage(line);
