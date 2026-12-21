@@ -81,34 +81,62 @@ public class LocalRoom {
         }
     }
 
-    public void join(String hostIp, String roomCode, String playerName) {
-        workers.execute(() -> {
-            try {
-                client = new Socket();
-                client.connect(new InetSocketAddress(hostIp, PORT), 5000);
-                clientOut = new PrintWriter(
-                    client.getOutputStream(), true);
-                BufferedReader in = new BufferedReader(
-                    new InputStreamReader(client.getInputStream()));
+    private volatile boolean reconnectEnabled = false;
+    private volatile String savedHostIp, savedRoomCode, savedPlayerName;
 
-                clientOut.println(roomCode);
+    public void join(String hostIp, String roomCode, String playerName) {
+        savedHostIp = hostIp;
+        savedRoomCode = roomCode;
+        savedPlayerName = playerName;
+        reconnectEnabled = true;
+        workers.execute(this::connectLoop);
+    }
+
+    private void connectLoop() {
+        while (reconnectEnabled) {
+            Socket current = null;
+            try {
+                current = new Socket();
+                client = current;
+                current.connect(new InetSocketAddress(savedHostIp, PORT), 5000);
+                clientOut = new PrintWriter(current.getOutputStream(), true);
+                BufferedReader in = new BufferedReader(
+                    new InputStreamReader(current.getInputStream()));
+                clientOut.println(savedRoomCode);
                 String reply = in.readLine();
 
-                if ("ROOM_JOINED".equals(reply)) {
-                    listener.onStatus("CONNECTED TO HOST");
-                    clientOut.println("HELLO|" + playerName);
-                    String line;
-                    while ((line = in.readLine()) != null) {
-                        listener.onMessage(line);
-                    }
-                } else {
+                if (!"ROOM_JOINED".equals(reply)) {
                     listener.onStatus("WRONG ROOM CODE");
-                    client.close();
+                    reconnectEnabled = false;
+                    break;
                 }
+
+                listener.onStatus("CONNECTED TO HOST");
+                clientOut.println("HELLO|" + savedPlayerName);
+                String line;
+                while (reconnectEnabled && (line = in.readLine()) != null) {
+                    listener.onMessage(line);
+                }
+                if (reconnectEnabled)
+                    listener.onStatus("CONNECTION LOST - RECONNECTING...");
             } catch (IOException e) {
-                listener.onStatus("CONNECTION FAILED");
+                if (reconnectEnabled)
+                    listener.onStatus("RECONNECTING TO ROOM...");
+            } finally {
+                clientOut = null;
+                if (current != null) {
+                    try { current.close(); } catch (IOException ignored) {}
+                }
             }
-        });
+
+            if (reconnectEnabled) {
+                try { Thread.sleep(3000); }
+                catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
     }
 
     public void send(String message) {
@@ -123,6 +151,7 @@ public class LocalRoom {
 
     public void close() {
         running = false;
+        reconnectEnabled = false;
         try {
             if (server != null) server.close();
             if (client != null) client.close();
