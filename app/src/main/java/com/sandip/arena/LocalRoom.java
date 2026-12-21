@@ -40,8 +40,13 @@ public class LocalRoom {
                     workers.execute(() -> handle(socket, roomCode));
                 }
             } catch (IOException e) {
+                listener.onStatus("HOST STOPPED");
+            } finally {
+                running = false;
                 hostStarted = false;
-                listener.onStatus("HOST ERROR: " + e.getMessage());
+                if (server != null && !server.isClosed()) {
+                    try { server.close(); } catch (IOException ignored) {}
+                }
             }
         });
     }
