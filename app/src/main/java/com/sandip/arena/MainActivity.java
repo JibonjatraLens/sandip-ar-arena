@@ -123,7 +123,7 @@ public class MainActivity extends Activity implements GLSurfaceView.Renderer {
             @Override public void onMessage(String message) {
                 runOnUiThread(() -> {
                     if (message.startsWith("SCORE|")) {
-                        String[] parts = message.split("\|", 3);
+                        String[] parts = message.split("\\|", 3);
                         if (parts.length == 3) {
                             try {
                                 playerScores.put(parts[1], Integer.parseInt(parts[2]));
