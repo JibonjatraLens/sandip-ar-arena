@@ -14,7 +14,7 @@ public class LocalRoom {
     private static final int PORT = 40404;
     private ServerSocket server;
     private Socket client;
-    private PrintWriter clientOut;
+    private volatile PrintWriter clientOut;
     private final CopyOnWriteArrayList<PrintWriter> players =
         new CopyOnWriteArrayList<>();
     private final ExecutorService workers =
